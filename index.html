@@ -875,9 +875,12 @@ $('#mAdmin').onclick=e=>{if(e.target.id==='mAdmin')e.target.classList.remove('on
 
 /* ---------- پشتیبان ---------- */
 const b2d=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)});
+async function saveFile(name,blob){
+ try{const f=new File([blob],name,{type:blob.type});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});return}}catch(e){if(e&&e.name==='AbortError')return}
+ const a=document.createElement('a');a.href=url(blob);a.download=name;a.click()}
 async function exportAll(){toast('در حال آماده‌سازی…');
  const out={settings:S,orders:getOrders(),products:await Promise.all(products.map(async p=>({...p,media:await Promise.all(p.media.map(async m=>({type:m.type,data:await b2d(m.blob)})))})))};
- const a=document.createElement('a');a.href=url(new Blob([JSON.stringify(out)],{type:'application/json'}));a.download='shahr-farangam-backup.json';a.click()}
+ await saveFile('shahr-farangam-backup.json',new Blob([JSON.stringify(out)],{type:'application/json'}))}
 async function importAll(f){if(!f)return;const d=JSON.parse(await f.text());S={...S,...d.settings,localEdit:Date.now()};await saveS();
  if(d.orders){const os=getOrders();d.orders.forEach(o=>{if(!os.some(x=>x.code===o.code))os.push(o)});os.sort((a,b)=>b.t-a.t);saveOrders(os)}
  for(const p of d.products){p.media=await Promise.all(p.media.map(async m=>({type:m.type,blob:await (await fetch(m.data)).blob()})));await tx('products','readwrite',s=>s.put(p))}
@@ -886,9 +889,11 @@ async function importAll(f){if(!f)return;const d=JSON.parse(await f.text());S={.
 async function exportCatalog(){toast('در حال آماده‌سازی…');
  const {pin,catalogVer,localEdit,...st}=S;
  const out={ver:Date.now(),settings:st,products:await Promise.all(products.map(async p=>({...p,media:await Promise.all(p.media.map(async m=>({type:m.type,data:await b2d(m.blob)})))})))};
- const a=document.createElement('a');a.href=url(new Blob([JSON.stringify(out)],{type:'application/json'}));a.download='catalog.json';a.click()}
+ await saveFile('catalog.json',new Blob([JSON.stringify(out)],{type:'application/json'}))}
+const CAT_URLS=['https://amiralisaburian-sys.github.io/download/catalog.json','catalog.json'];
 async function syncCatalog(){
- try{const r=await fetch('catalog.json',{cache:'no-store'});if(!r.ok)return;const d=await r.json();
+ try{let r=null;for(const u of CAT_URLS){try{const x=await fetch(u,{cache:'no-store'});if(x.ok){r=x;break}}catch(e){}}
+  if(!r)return;const d=await r.json();
   if(!d.ver||d.ver===S.catalogVer)return;
   if(S.localEdit)return;
   const pin=S.pin;
