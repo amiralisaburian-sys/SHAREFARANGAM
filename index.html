@@ -629,7 +629,7 @@ const normMobile=v=>{let m=en(v).replace(/\D/g,'');if(m.startsWith('0098'))m=m.s
 const leftTxt=ms=>{let s=Math.max(0,Math.floor(ms/1000));const d=Math.floor(s/86400);s%=86400;const p2=n=>String(n).padStart(2,'0').replace(/\d/g,x=>'۰۱۲۳۴۵۶۷۸۹'[x]);return `${d?FA(d)+' روز و ':''}${p2(Math.floor(s/3600))}:${p2(Math.floor(s%3600/60))}:${p2(s%60)}`};
 async function aucFetch(){
  if(!aucLive())return;
- try{const r=await fetch(dbUrl()+'/bids.json');if(!r.ok)throw 0;const d=await r.json()||{};aucData={};for(const id in d)aucData[id]=Object.values(d[id]||{});aucErr=false}catch(e){aucErr=true}}
+ try{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),8000);let r;try{r=await fetch(dbUrl()+'/bids.json',{signal:ac.signal})}finally{clearTimeout(tm)}if(!r.ok)throw 0;const d=await r.json()||{};aucData={};for(const id in d)aucData[id]=Object.values(d[id]||{});aucErr=false}catch(e){aucErr=true}}
 function aucState(p){
  const a=p.auc,start=Number(a.start)||0,step=Math.max(1,Number(a.step)||1),end=aucEnd(p);
  let high=Number(a.cur)||0,who=a.who||'';const acc=[];
@@ -644,7 +644,7 @@ function aucStatsHtml(p){
  <div><span>حداقل افزایش</span><span>${money(a.step||1)}</span></div>
  <div><span>وضعیت</span>${over?'<span>🏁 پایان یافته</span>':(end?`<span data-end="${end}">⏳</span>`:'<span>در حال برگزاری</span>')}</div></div>
  ${last.length?`<div class="note" style="margin-top:8px">آخرین پیشنهادها: ${last.map(b=>`${esc(maskName(b.n))}: ${money(b.a)}`).join(' · ')}</div>`:''}
- ${aucLive()&&aucErr?'<div class="note" style="color:#ffb4b4">اتصال به سرور مزایده برقرار نیست؛ دوباره تلاش می‌شود.</div>':''}`}
+ ${aucLive()&&aucErr?'<div class="note" style="color:#ffb4b4">سرور مزایده در دسترس نیست (ممکن است به VPN نیاز باشد). می‌توانید ثبت‌نام و پیشنهاد را از راه واتس‌اپ ارسال کنید.</div>':''}`}
 const getReg=id=>{try{return(JSON.parse(localStorage.getItem('sf-reg')||'{}'))[id]||null}catch(e){return null}};
 const setReg=(id,v)=>{try{const o=JSON.parse(localStorage.getItem('sf-reg')||'{}');o[id]=v;localStorage.setItem('sf-reg',JSON.stringify(o))}catch(e){}};
 function regFormHtml(p){let bn='';try{bn=localStorage.getItem('sf-bn')||''}catch(e){}
@@ -661,7 +661,8 @@ async function aucReg(p){
  if(aucLive()){
   go.disabled=true;
   try{const r=await fetch(dbUrl()+'/registrants/'+p.id+'/'+m+'.json',{method:'PUT',body:JSON.stringify({n,m,t:{'.sv':'timestamp'}})});if(!r.ok)throw 0}
-  catch(e){go.disabled=false;return toast('ثبت‌نام انجام نشد؛ اتصال را بررسی کنید')}
+  catch(e){if(!S.wa){go.disabled=false;return toast('ثبت‌نام انجام نشد؛ اتصال را بررسی کنید')}
+  open(waLink(`سلام، ثبت‌نام در مزایده 📝\nکالا: ${p.name}\nنام: ${n}\nموبایل: ${m}`),'_blank')}
  }else{
   if(!S.wa)return toast('شماره واتس‌اپ فروشگاه هنوز تنظیم نشده');
   open(waLink(`سلام، ثبت‌نام در مزایده 📝\nکالا: ${p.name}\nنام: ${n}\nموبایل: ${m}`),'_blank');
@@ -706,7 +707,7 @@ async function aucBid(p){
    await fetch(dbUrl()+'/phones/'+p.id+'/'+k+'.json',{method:'PUT',body:JSON.stringify({n,m,a})});
    await aucFetch();updAucPanel(p);const st2=aucState(p);$('#ab_a').value=st2.min;
    toast(st2.who===n&&st2.high===a?'پیشنهاد شما ثبت شد ✓ شما بالاترین هستید':'پیشنهاد ثبت شد، اما پیشنهاد بالاتری هم ثبت شده بود');
-  }catch(e){toast('ثبت پیشنهاد انجام نشد؛ اتصال را بررسی کنید')}
+  }catch(e){if(S.wa){toast('سرور در دسترس نیست؛ پیشنهاد از راه واتس‌اپ ارسال می‌شود');open(waLink(`سلام، پیشنهاد مزایده 🔨\nکالا: ${p.name}\nمبلغ پیشنهادی: ${money(a)}\nنام: ${n}\nموبایل: ${m}`),'_blank')}else toast('ثبت پیشنهاد انجام نشد؛ اتصال را بررسی کنید')}
   go.disabled=false;return}
  const st=aucState(p);if(a<st.min)return toast('پیشنهاد باید حداقل '+money(st.min)+' باشد');
  if(!S.wa)return toast('شماره واتس‌اپ فروشگاه هنوز تنظیم نشده');
